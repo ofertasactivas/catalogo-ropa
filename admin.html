@@ -22,6 +22,7 @@ select{font:inherit;padding:9px;border:2px solid var(--line);border-radius:10px;
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;background:#fff;color:var(--ink);border:2px solid var(--line)}.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .ord{border-left:6px solid var(--sun)}.ord .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.ord .btns button{flex:1;min-width:120px}
 .ord .g{background:#1FA855}.ord .x{background:#fff;color:#c0392b;border:2px solid #f0c9c4}.big{font-size:18px}
+.it.off{background:#F3F0F7;border-style:dashed}.it.off .nm input,.it.off .th img{opacity:.6}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.acts button{flex:1;min-width:130px}.acts .hide{background:var(--ink)}.acts .del{background:#fff;color:#c0392b;border:2px solid #f0c9c4}.tag{background:var(--ink);color:#fff;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
 .ls{display:flex;gap:10px;flex-wrap:wrap}.ls button{flex:1}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script></head><body>
 <h1>Administrar catálogo</h1>
@@ -42,7 +43,7 @@ select{font:inherit;padding:9px;border:2px solid var(--line);border-radius:10px;
 <input type="file" id="nf" accept="image/*" multiple>
 <button id="addb" class="s big">Agregar al catálogo</button></details>
 <input type="search" id="q" placeholder="Buscar prenda o número…">
-<select id="flt"><option value="">Todas</option><option value="d">Solo disponibles</option><option value="v">Solo vendidas</option></select>
+<select id="flt"><option value="">Todas</option><option value="d">Solo disponibles</option><option value="v">Solo vendidas</option><option value="h">Solo ocultas</option></select>
 <div id="list"></div></div>
 <div id="tabL" hidden>
 <div class="box"><b>QR de pago</b><br><small>Adjunta una vez el QR de cobro (Yape u otro banco), desde tu galería. Se guarda solo en este celular y se incluye en la imagen de cada pedido.</small>
@@ -77,20 +78,27 @@ async function upload(id,files){const it=CFG.items.find(x=>x.id==id);let n=0;
  await save();draw()}
 const esc=x=>String(x||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const bs=n=>"Bs "+n.toLocaleString("es-BO");
-function summary(){const v=CFG.items.filter(d=>d.v),a=CFG.items.filter(d=>!d.v),t=l=>l.reduce((x,d)=>x+d.p,0);
- $("sum").innerHTML=`<div><small>Vendidas</small><b>${v.length} · ${bs(t(v))}</b></div><div><small>Disponibles</small><b>${a.length} · ${bs(t(a))}</b></div>`}
+function summary(){const v=CFG.items.filter(d=>d.v),a=CFG.items.filter(d=>!d.v&&!d.h),oc=CFG.items.filter(d=>d.h).length,t=l=>l.reduce((x,d)=>x+d.p,0);
+ $("sum").innerHTML=`<div><small>Vendidas</small><b>${v.length} · ${bs(t(v))}</b></div><div><small>Disponibles</small><b>${a.length} · ${bs(t(a))}</b></div>${oc?`<div><small>Ocultas</small><b>${oc}</b></div>`:""}`}
 function draw(){const q=$("q").value.toLowerCase(),f=$("flt").value;summary();
- $("list").innerHTML=CFG.items.filter(d=>(!q||(d.n+" "+d.id).toLowerCase().includes(q))&&(!f||(f=="v")==!!d.v)).map(d=>`<div class="box it${d.v?" vend":""}" data-id="${d.id}">
- <div class="nm"><b>N° ${d.id}</b><input type="text" value="${esc(d.n)}" data-a="name" aria-label="Nombre"><input class="z" type="text" value="${esc(d.t)}" placeholder="Talla" data-a="size" aria-label="Talla"></div>
+ $("list").innerHTML=CFG.items.filter(d=>(!q||(d.n+" "+d.id).toLowerCase().includes(q))&&(!f||(f=="v"?d.v:f=="h"?d.h:(!d.v&&!d.h)))).map(d=>`<div class="box it${d.v?" vend":""}${d.h?" off":""}" data-id="${d.id}">
+ <div class="nm"><b>N° ${d.id}</b>${d.h?'<span class="tag">Oculta</span>':""}<input type="text" value="${esc(d.n)}" data-a="name" aria-label="Nombre"><input class="z" type="text" value="${esc(d.t)}" placeholder="Talla" data-a="size" aria-label="Talla"></div>
  <div class="th">${d.f.map((u,i)=>`<div><img src="${u}"><button data-a="del" data-i="${i}">×</button>${i?`<button class="st2" data-a="main" data-i="${i}">★</button>`:""}</div>`).join("")}</div>
  <div class="row"><input type="file" accept="image/*" multiple data-a="up"><label>Bs <input type="number" value="${d.p}" data-a="price"></label>
- <label><input type="checkbox" data-a="sold" ${d.v?"checked":""}> Vendido</label>${d.v&&d.vf?`<small>Vendida el ${d.vf}</small>`:""}</div></div>`).join("")}
+ <label><input type="checkbox" data-a="sold" ${d.v?"checked":""}> Vendido</label>${d.v&&d.vf?`<small>Vendida el ${d.vf}</small>`:""}</div>
+ <div class="acts"><button class="hide" data-a="hide">${d.h?"Mostrar en la tienda":"Ocultar de la tienda"}</button><button class="del" data-a="rm">Eliminar</button></div></div>`).join("")}
 $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=+b.closest(".it").dataset.id,it=CFG.items.find(x=>x.id==id),i=+b.dataset.i;
+ if(b.dataset.a=="hide"){it.h=!it.h;if(!it.h)delete it.h;save();draw();return}
+ if(b.dataset.a=="rm"){removeItem(it);return}
  if(b.dataset.a=="del"){it.f.splice(i,1);save();draw()}if(b.dataset.a=="main"){it.f.unshift(...it.f.splice(i,1));save();draw()}};
 $("list").onchange=e=>{const t=e.target,a=t.dataset.a,id=+t.closest(".it").dataset.id,it=CFG.items.find(x=>x.id==id);
  if(a=="up"&&t.files.length)upload(id,[...t.files]);if(a=="name"){it.n=t.value.trim()||it.n;save()}if(a=="size"){it.t=t.value.trim();save()}
  if(a=="price"){it.p=+t.value;save();summary()}
  if(a=="sold"){it.v=t.checked;if(t.checked)it.vf=new Date().toISOString().slice(0,10);else delete it.vf;save();draw()}};
+async function removeItem(it){
+ if(!confirm("¿Eliminar la prenda N° "+it.id+" ("+it.n+") del catálogo? No se puede deshacer. Si solo quieres que no se vea, usa Ocultar."))return;
+ const files=(it.f||[]).slice();CFG.items=CFG.items.filter(x=>x.id!=it.id);await save();draw();summary();
+ for(const f of files){try{const r=await fetch(api(f),{headers:H()});if(r.ok){const j=await r.json();await fetch(api(f),{method:"DELETE",headers:H(),body:JSON.stringify({message:"Borrar foto "+it.id,sha:j.sha})})}}catch(e){}}}
 function catOpts(){$("nc").innerHTML=[...new Set(CFG.items.map(d=>d.c))].map(c=>`<option>${esc(c)}</option>`).join("")}
 $("addb").onclick=async()=>{const n=$("nn").value.trim(),p=+$("np").value;if(!n||!(p>0)){msg("Escribe el nombre y el precio.",false);return}
  const id=Math.max(0,...CFG.items.map(d=>d.id))+1,files=[...$("nf").files];
@@ -115,7 +123,7 @@ const itxt=i=>`• N° ${i.id} – ${i.n}${i.t?" ("+i.t+")":""} – Bs ${i.p}`;
 const otxt=o=>`¡Hola ${o.name}! Gracias por tu compra en La Recolecta Kids 🧸\n\nTu pedido:\n`+o.items.map(itxt).join("\n")+`\n\nTotal: Bs ${o.total}`+(o.q=="p"?"\n\nPuedes pagar escaneando el QR de la imagen.":"")+`\n\nMás prendas: ${shopURL()}`;
 function mkOrder(){const raw=$("lo").value.trim();if(!raw)return;
  const nums=[...new Set((raw.match(/\d+/g)||[]).map(Number))],name=raw.replace(/\d+/g," ").replace(/[,;]/g," ").replace(/\s+/g," ").trim()||"Cliente";
- const ok=[],bad=[];nums.forEach(n=>{const it=CFG.items.find(x=>x.id==n);(!it||it.v)?bad.push(n):ok.push(it)});
+ const ok=[],bad=[];nums.forEach(n=>{const it=CFG.items.find(x=>x.id==n);(!it||it.v||it.h)?bad.push(n):ok.push(it)});
  if(!ok.length){msg("Ninguna disponible"+(bad.length?" ("+bad.join(", ")+" ya vendidas o no existen)":"")+". Escribe el nombre y los números.",false);return}
  const today=new Date().toISOString().slice(0,10);
  const o={id:Date.now(),name,phone:phoneOf($("lp").value),q:$("lq").value,items:ok.map(i=>({id:i.id,n:i.n,t:i.t,p:i.p})),total:ok.reduce((a,i)=>a+i.p,0)};
